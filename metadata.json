@@ -1,0 +1,6 @@
+{
+  "name": "FicKle",
+  "description": "Think Fast. Guess Smart. A modern gamified quiz platform with AI-powered quiz generation, multiple game modes, achievements, and leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

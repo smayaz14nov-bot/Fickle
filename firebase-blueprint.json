@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, XP, streaks, badges, and statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "username": { "type": "string", "description": "Display username" },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL" },
+        "email": { "type": "string", "description": "Private user email" },
+        "xp": { "type": "integer", "description": "Total accumulated XP" },
+        "weeklyXp": { "type": "integer", "description": "XP earned this week" },
+        "monthlyXp": { "type": "integer", "description": "XP earned this month" },
+        "level": { "type": "integer", "description": "Current player level" },
+        "totalQuizzes": { "type": "integer", "description": "Total quizzes played" },
+        "totalCorrect": { "type": "integer", "description": "Total correct answers" },
+        "totalAnswered": { "type": "integer", "description": "Total questions answered" },
+        "currentStreak": { "type": "integer", "description": "Current daily streak" },
+        "longestStreak": { "type": "integer", "description": "Longest daily streak" },
+        "lastDailyChallengeDate": { "type": "string", "description": "Last daily challenge YYYY-MM-DD" },
+        "lastDailyRewardDate": { "type": "string", "description": "Last daily login reward YYYY-MM-DD" },
+        "unlockedBadges": { "type": "array", "description": "List of unlocked badge IDs" },
+        "favoriteCategories": { "type": "array", "description": "List of favorite category IDs" },
+        "friendUids": { "type": "array", "description": "List of friend UIDs" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "username", "xp", "weeklyXp", "monthlyXp", "level", "totalQuizzes", "totalCorrect", "totalAnswered", "currentStreak", "longestStreak", "unlockedBadges", "favoriteCategories", "friendUids", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public leaderboard summary without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "xp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "monthlyXp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "totalQuizzes": { "type": "integer" },
+        "publicProfile": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "xp", "weeklyXp", "monthlyXp", "level", "currentStreak", "totalQuizzes", "publicProfile", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed or in-progress quiz attempt stored under user history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "gameMode": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "timeTakenSec": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quizId", "quizTitle", "categoryId", "gameMode", "difficulty", "score", "totalQuestions", "correctCount", "xpEarned", "timeTakenSec", "completed", "createdAt"]
+    },
+    "CustomQuiz": {
+      "title": "CustomQuiz",
+      "description": "Creator studio draft, published, archived, official, or AI-generated quiz.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "coverImageUrl": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "tags": { "type": "array" },
+        "estimatedDurationMin": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "shareCode": { "type": "string" },
+        "language": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "official": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "questionCount": { "type": "integer" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "title", "description", "categoryId", "difficulty", "official", "published", "questionCount", "questions", "createdAt", "updatedAt"]
+    },
+    "QuizShareLink": {
+      "title": "QuizShareLink",
+      "description": "Share code lookup mapping shareCode to quizId.",
+      "type": "object",
+      "properties": {
+        "shareCode": { "type": "string" },
+        "quizId": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "title": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shareCode", "quizId", "creatorId", "title", "active", "createdAt", "updatedAt"]
+    },
+    "QuizAnalyticsAttempt": {
+      "title": "QuizAnalyticsAttempt",
+      "description": "Per-attempt analytics record for creator quiz performance metrics.",
+      "type": "object",
+      "properties": {
+        "quizId": { "type": "string" },
+        "quizCreatorId": { "type": "string" },
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "scorePercent": { "type": "integer" },
+        "scorePoints": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "timeTakenSec": { "type": "integer" },
+        "questionResults": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quizId", "quizCreatorId", "userId", "username", "scorePercent", "scorePoints", "correctCount", "totalQuestions", "timeTakenSec", "questionResults", "createdAt"]
+    },
+    "ChallengeRoom": {
+      "title": "ChallengeRoom",
+      "description": "Multiplayer room for Friend Challenge and Topic Battle.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "guestId": { "type": "string" },
+        "guestName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "mode": { "type": "string", "enum": ["FRIEND_CHALLENGE", "TOPIC_BATTLE"] },
+        "categoryId": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "FINISHED"] },
+        "hostScore": { "type": "integer" },
+        "guestScore": { "type": "integer" },
+        "hostFinished": { "type": "boolean" },
+        "guestFinished": { "type": "boolean" },
+        "joinable": { "type": "boolean" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "memberUids", "mode", "categoryId", "difficulty", "status", "hostScore", "guestScore", "hostFinished", "guestFinished", "joinable", "questions", "createdAt", "updatedAt"]
+    },
+    "ReportedQuestion": {
+      "title": "ReportedQuestion",
+      "description": "User-submitted report on a quiz question for admin review.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "questionId": { "type": "string" },
+        "questionPrompt": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reporterName", "questionId", "questionPrompt", "quizTitle", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "QuizCategoryConfig": {
+      "title": "QuizCategoryConfig",
+      "description": "Admin-managed quiz category configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "iconKey", "accentHex", "active", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and progression stats."
+    },
+    "/users/{userId}/quiz_history/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Per-user quiz play history."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries without PII."
+    },
+    "/custom_quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/CustomQuiz" },
+      "description": "Creator drafts, published quizzes, archived quizzes, and official quizzes."
+    },
+    "/quiz_links/{shareCode}": {
+      "schema": { "$ref": "#/entities/QuizShareLink" },
+      "description": "Share code to quizId resolution."
+    },
+    "/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAnalyticsAttempt" },
+      "description": "Per-attempt analytics records for creator quizzes."
+    },
+    "/challenge_rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/ChallengeRoom" },
+      "description": "Multiplayer challenge and topic battle rooms."
+    },
+    "/reported_questions/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportedQuestion" },
+      "description": "Reported questions for admin moderation."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/QuizCategoryConfig" },
+      "description": "Admin-managed quiz categories."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization documents."
+    }
+  }
+}

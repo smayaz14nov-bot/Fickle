@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email != null &&
+         request.auth.token.email.lower() == 'smayaz14nov@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Helpers
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.xp is int && data.xp >= 0 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 &&
+             data.monthlyXp is int && data.monthlyXp >= 0 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.totalQuizzes is int && data.totalQuizzes >= 0 &&
+             data.totalCorrect is int && data.totalCorrect >= 0 &&
+             data.totalAnswered is int && data.totalAnswered >= 0 &&
+             data.currentStreak is int && data.currentStreak >= 0 &&
+             data.longestStreak is int && data.longestStreak >= 0 &&
+             (!('lastDailyChallengeDate' in data) || (data.lastDailyChallengeDate is string && data.lastDailyChallengeDate.size() <= 20)) &&
+             (!('lastDailyRewardDate' in data) || (data.lastDailyRewardDate is string && data.lastDailyRewardDate.size() <= 20)) &&
+             data.unlockedBadges is list && data.unlockedBadges.size() <= 25 &&
+             (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string) &&
+             data.favoriteCategories is list && data.favoriteCategories.size() <= 20 &&
+             (data.favoriteCategories.size() == 0 || data.favoriteCategories[0] is string) &&
+             data.friendUids is list && data.friendUids.size() <= 50 &&
+             (data.friendUids.size() == 0 || data.friendUids[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.xp is int && data.xp >= 0 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 &&
+             data.monthlyXp is int && data.monthlyXp >= 0 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.currentStreak is int && data.currentStreak >= 0 &&
+             data.totalQuizzes is int && data.totalQuizzes >= 0 &&
+             data.publicProfile == true &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128 &&
+             data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 120 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.gameMode is string && data.gameMode.size() >= 1 && data.gameMode.size() <= 40 &&
+             data.difficulty is string && data.difficulty.size() >= 1 && data.difficulty.size() <= 20 &&
+             data.score is int && data.score >= 0 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 100000 &&
+             data.timeTakenSec is int && data.timeTakenSec >= 0 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCustomQuiz(data) {
+      return data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             (!('creatorName' in data) || (data.creatorName is string && data.creatorName.size() <= 40)) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             (!('coverImageUrl' in data) || (data.coverImageUrl is string && data.coverImageUrl.size() <= 150000)) &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.difficulty in ['Easy', 'Medium', 'Hard', 'Expert'] &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 12)) &&
+             (!('estimatedDurationMin' in data) || (data.estimatedDurationMin is int && data.estimatedDurationMin >= 1 && data.estimatedDurationMin <= 180)) &&
+             (!('status' in data) || data.status in ['DRAFT', 'PUBLISHED', 'ARCHIVED']) &&
+             (!('visibility' in data) || data.visibility in ['PUBLIC', 'PRIVATE']) &&
+             (!('shareCode' in data) || (data.shareCode is string && data.shareCode.size() <= 24)) &&
+             (!('language' in data) || (data.language is string && data.language.size() <= 40)) &&
+             (!('targetAudience' in data) || (data.targetAudience is string && data.targetAudience.size() <= 60)) &&
+             data.official is bool &&
+             data.published is bool &&
+             data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 30 &&
+             data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 30 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizShareLink(data) {
+      return data.shareCode is string && data.shareCode.size() >= 4 && data.shareCode.size() <= 24 &&
+             data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128 &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAnalyticsAttempt(data) {
+      return data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128 &&
+             data.quizCreatorId is string && data.quizCreatorId.size() >= 1 && data.quizCreatorId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             data.scorePoints is int && data.scorePoints >= 0 &&
+             data.correctCount is int && data.correctCount >= 0 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+             data.correctCount <= data.totalQuestions &&
+             data.timeTakenSec is int && data.timeTakenSec >= 0 &&
+             data.questionResults is list && data.questionResults.size() <= 50 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidChallengeRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+             (!('guestId' in data) || (data.guestId is string && data.guestId.size() >= 1 && data.guestId.size() <= 128)) &&
+             (!('guestName' in data) || (data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 40)) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+             data.memberUids[0] is string &&
+             data.mode in ['FRIEND_CHALLENGE', 'TOPIC_BATTLE'] &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.difficulty in ['Easy', 'Medium', 'Hard', 'Expert'] &&
+             data.status in ['WAITING', 'ACTIVE', 'FINISHED'] &&
+             data.hostScore is int && data.hostScore >= 0 &&
+             data.guestScore is int && data.guestScore >= 0 &&
+             data.hostFinished is bool &&
+             data.guestFinished is bool &&
+             data.joinable is bool &&
+             data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReportedQuestion(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 40 &&
+             data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 128 &&
+             data.questionPrompt is string && data.questionPrompt.size() >= 1 && data.questionPrompt.size() <= 300 &&
+             data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 120 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300 &&
+             data.status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategoryConfig(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 200 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.accentHex is string && data.accentHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             data.active is bool &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Users (Private Profile & Admin Stats)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'totalQuizzes', 'totalCorrect', 'totalAnswered', 'currentStreak', 'longestStreak', 'unlockedBadges', 'favoriteCategories', 'friendUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'photoUrl', 'email', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'totalQuizzes', 'totalCorrect', 'totalAnswered', 'currentStreak', 'longestStreak', 'lastDailyChallengeDate', 'lastDailyRewardDate', 'unlockedBadges', 'favoriteCategories', 'friendUids', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['username', 'photoUrl', 'email', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'totalQuizzes', 'totalCorrect', 'totalAnswered', 'currentStreak', 'longestStreak', 'lastDailyChallengeDate', 'lastDailyRewardDate', 'unlockedBadges', 'favoriteCategories', 'friendUids', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // User Quiz History Subcollection
+      match /quiz_history/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(attemptId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'quizId', 'quizTitle', 'categoryId', 'gameMode', 'difficulty', 'score', 'totalQuestions', 'correctCount', 'xpEarned', 'timeTakenSec', 'completed', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'quizId', 'quizTitle', 'categoryId', 'gameMode', 'difficulty', 'score', 'totalQuestions', 'correctCount', 'xpEarned', 'timeTakenSec', 'completed', 'createdAt']) &&
+                         isValidQuizAttempt(incoming());
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(attemptId) &&
+                         isOwner(userId) &&
+                         isValidQuizAttempt(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['score', 'correctCount', 'xpEarned', 'timeTakenSec', 'completed']);
+
+        allow delete: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. Leaderboard (Public Profiles without PII)
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource.data.publicProfile == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.publicProfile == true || isAdmin());
+
+      allow create: if isValidId(userId) &&
+                       (isOwner(userId) || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'username', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'currentStreak', 'totalQuizzes', 'publicProfile', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'photoUrl', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'currentStreak', 'totalQuizzes', 'publicProfile', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       (isOwner(userId) || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'photoUrl', 'xp', 'weeklyXp', 'monthlyXp', 'level', 'currentStreak', 'totalQuizzes', 'publicProfile', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 3. Custom, Draft, Published, Archived & Official Quizzes
+    match /custom_quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId) && (
+        resource.data.published == true ||
+        ('status' in resource.data && resource.data.status == 'PUBLISHED') ||
+        resource.data.creatorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.published == true ||
+        resource.data.creatorId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(quizId) &&
+                       incoming().creatorId == request.auth.uid &&
+                       (isAdmin() || incoming().official == false) &&
+                       incoming().keys().hasAll(['creatorId', 'title', 'description', 'categoryId', 'difficulty', 'official', 'published', 'questionCount', 'questions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'creatorName', 'title', 'description', 'coverImageUrl', 'categoryId', 'difficulty', 'tags', 'estimatedDurationMin', 'status', 'visibility', 'shareCode', 'language', 'targetAudience', 'official', 'published', 'questionCount', 'questions', 'createdAt', 'updatedAt']) &&
+                       isValidCustomQuiz(incoming());
+
+      allow update: if isSignedIn() && isValidId(quizId) &&
+                       isValidCustomQuiz(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().creatorId == request.auth.uid &&
+                           incoming().official == existing().official &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['creatorName', 'title', 'description', 'coverImageUrl', 'categoryId', 'difficulty', 'tags', 'estimatedDurationMin', 'status', 'visibility', 'shareCode', 'language', 'targetAudience', 'published', 'questionCount', 'questions', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(quizId) && (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    // 3b. Shareable Quiz Links
+    match /quiz_links/{shareCode} {
+      allow get: if isSignedIn() && isValidId(shareCode);
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(shareCode) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().shareCode == shareCode &&
+                       incoming().keys().hasAll(['shareCode', 'quizId', 'creatorId', 'title', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shareCode', 'quizId', 'creatorId', 'title', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidQuizShareLink(incoming());
+
+      allow update: if isSignedIn() && isValidId(shareCode) &&
+                       isValidQuizShareLink(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().creatorId == request.auth.uid || isAdmin());
+
+      allow delete: if isSignedIn() && isValidId(shareCode) && (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    // 3c. Quiz Attempts for Creator Analytics
+    match /quiz_attempts/{attemptId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.quizCreatorId == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(attemptId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['quizId', 'quizCreatorId', 'userId', 'username', 'scorePercent', 'scorePoints', 'correctCount', 'totalQuestions', 'timeTakenSec', 'questionResults', 'createdAt']) &&
+                       incoming().keys().hasOnly(['quizId', 'quizCreatorId', 'userId', 'username', 'scorePercent', 'scorePoints', 'correctCount', 'totalQuestions', 'timeTakenSec', 'questionResults', 'createdAt']) &&
+                       isValidQuizAnalyticsAttempt(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(attemptId) && (existing().quizCreatorId == request.auth.uid || existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 4. Multiplayer Challenge Rooms
+    match /challenge_rooms/{roomCode} {
+      allow get: if isSignedIn() && isValidId(roomCode) && (request.auth.uid in resource.data.memberUids || resource.data.joinable == true || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || resource.data.joinable == true || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(roomCode) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().status == 'WAITING' &&
+                       incoming().joinable == true &&
+                       !('guestId' in incoming()) &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'memberUids', 'mode', 'categoryId', 'difficulty', 'status', 'hostScore', 'guestScore', 'hostFinished', 'guestFinished', 'joinable', 'questions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'guestId', 'guestName', 'memberUids', 'mode', 'categoryId', 'difficulty', 'status', 'hostScore', 'guestScore', 'hostFinished', 'guestFinished', 'joinable', 'questions', 'createdAt', 'updatedAt']) &&
+                       isValidChallengeRoom(incoming());
+
+      allow update: if isSignedIn() && isValidId(roomCode) &&
+                       isValidChallengeRoom(incoming()) &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().status == 'WAITING' &&
+                           existing().joinable == true &&
+                           !('guestId' in existing()) &&
+                           request.auth.uid != existing().hostId &&
+                           incoming().guestId == request.auth.uid &&
+                           incoming().memberUids.size() == 2 &&
+                           existing().hostId in incoming().memberUids &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().status == 'ACTIVE' &&
+                           incoming().joinable == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'memberUids', 'status', 'joinable', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().status != 'FINISHED' &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['hostScore', 'guestScore', 'hostFinished', 'guestFinished', 'status', 'joinable', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomCode) && (existing().hostId == request.auth.uid || isAdmin());
+    }
+
+    // 5. Reported Questions
+    match /reported_questions/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['reporterId', 'reporterName', 'questionId', 'questionPrompt', 'quizTitle', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'reporterName', 'questionId', 'questionPrompt', 'quizTitle', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidReportedQuestion(incoming());
+
+      allow update: if isSignedIn() && isValidId(reportId) &&
+                       isAdmin() &&
+                       isValidReportedQuestion(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
+    }
+
+    // 6. Categories (Admin Managed)
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && (resource.data.active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+
+      allow create: if isAdmin() && isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'description', 'iconKey', 'accentHex', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'iconKey', 'accentHex', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       isValidCategoryConfig(incoming());
+
+      allow update: if isAdmin() && isValidId(categoryId) &&
+                       isValidCategoryConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'iconKey', 'accentHex', 'active', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // 7. Admins
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}
